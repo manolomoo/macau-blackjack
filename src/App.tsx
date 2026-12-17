@@ -287,32 +287,28 @@ const GESTURE_TEXT: { [k in GestureKind]: { title: string; text: string } } = {
 
 /* ======================= 撲克牌與籌碼 ======================= */
 function CardView({ c, hidden, small }: { c?: Card; hidden?: boolean; small?: boolean }) {
-  const w = small ? 34 : 50;
-  const h = small ? 48 : 70;
   const base: CSSProperties = {
-    width: w,
-    height: h,
-    borderRadius: 6,
     display: "inline-flex",
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
     boxShadow: "0 2px 5px rgba(0,0,0,.35)",
-    fontWeight: 700,
+    fontWeight: 800,
     flex: "0 0 auto",
     animation: "bjDeal .28s ease-out",
   };
+  const cls = "bj-card" + (small ? " bj-card-tight" : "");
   if (hidden || !c)
     return (
-      <div className="bj-card" style={{ ...base, background: "repeating-linear-gradient(45deg,#7a1f2b 0 5px,#5e1620 5px 10px)", border: "2px solid #f3e9d2" }}>
-        <span style={{ color: "#f3e9d2", fontSize: small ? 14 : 18 }}>?</span>
+      <div className={cls} style={{ ...base, background: "repeating-linear-gradient(45deg,#7a1f2b 0 5px,#5e1620 5px 10px)", border: "2px solid #f3e9d2" }}>
+        <span className="card-rank" style={{ color: "#f3e9d2" }}>?</span>
       </div>
     );
   const red = c.s === 1 || c.s === 2;
   return (
-    <div className="bj-card" style={{ ...base, background: "#fffdf7", border: "1px solid #d8cfbf", color: red ? "#c62828" : "#1b1b1b" }}>
-      <span style={{ fontSize: small ? 14 : 20, lineHeight: 1 }}>{rankLabel(c.r)}</span>
-      <span style={{ fontSize: small ? 14 : 20, lineHeight: 1.1 }}>{SUITS[c.s]}</span>
+    <div className={cls} style={{ ...base, background: "#fffdf7", border: "1px solid #d8cfbf", color: red ? "#c62828" : "#1b1b1b" }}>
+      <span className="card-rank">{rankLabel(c.r)}</span>
+      <span className="card-suit">{SUITS[c.s]}</span>
     </div>
   );
 }
@@ -1181,17 +1177,16 @@ export default function App() {
       (tab === "play" && assist && (phase === "decide" || phase === "insurance"));
     if (!show) return;
     const raf = window.requestAnimationFrame(() => {
-      const main = document.querySelector(".app-main");
-      const panelEl = document.querySelector(".answer-panel");
-      if (!main || !panelEl) return;
+      const main = document.querySelector(".app-main") as HTMLElement | null;
+      const cell = document.querySelector(".answer-panel .bj-hl, .live-chart .bj-hl");
+      if (!main || !cell) return;
       const mb = main.getBoundingClientRect();
-      const pb = panelEl.getBoundingClientRect();
-      if (pb.height <= mb.height - 4 && pb.bottom > mb.bottom + 2) {
-        const felt = document.querySelector(".felt");
-        const delta = pb.bottom - mb.bottom + 6;
-        const feltTop = felt ? felt.getBoundingClientRect().top - delta : mb.top;
-        if (feltTop >= mb.top - 1) main.scrollTop += delta;
-      }
+      const cb = cell.getBoundingClientRect();
+      if (cb.top >= mb.top - 1 && cb.bottom <= mb.bottom + 1) return;
+      const delta = cb.top < mb.top ? cb.top - mb.top - 4 : cb.bottom - mb.bottom + 6;
+      const felt = document.querySelector(".felt");
+      const feltTop = felt ? felt.getBoundingClientRect().top - delta : mb.top;
+      if (feltTop >= mb.top - 1) main.scrollTop += delta;
     });
     return () => window.cancelAnimationFrame(raf);
   }, [tab, revealed, review, drillHint, dfb, assist, phase, miniOpen, decisionKey]);
@@ -1445,39 +1440,29 @@ export default function App() {
   );
 
   const feedbackBox = (f: FB, onNext: () => void, nextLabel: string) => (
-    <div className="scroll-target" style={{ ...panel, marginTop: 10, animation: "bjPop .25s ease-out", borderWidth: 2, borderColor: f.ok ? theme.text.success : theme.text.danger, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
-      <div style={{ flex: "1 1 230px" }}>
-        <div style={{ fontSize: 20, fontWeight: 800, color: f.ok ? theme.text.success : theme.text.danger }}>{f.ok ? "✅ 正確！" : "❌ 應該要「" + f.correct + "」"}{f.assisted && <span style={{ fontSize: 12, marginLeft: 8, color: sub, fontWeight: 600 }}>輔助模式・不計入正確率</span>}</div>
-        <div style={{ color: sub, fontSize: 13, marginTop: 2 }}>
-          你選了「{f.chosen}」・{f.hand}
-          {f.dealer ? " vs 莊家 " + f.dealer : ""}
-        </div>
-        <div style={{ color: ink, marginTop: 8, lineHeight: 1.65 }}>{f.why}</div>
-        <ActionSlot>
-        <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-          <button onClick={onNext} style={primary}>
-            {nextLabel}
-          </button>
-          {f.table && (
-            <button
-              onClick={() => {
-                setHint({ table: f.table, row: f.row, dcol: f.dcol });
-                setTab("chart");
-              }}
-              style={ghost}
-            >
-              在策略表上看這格
-            </button>
-          )}
-        </div>
-        </ActionSlot>
-        <div style={{ color: sub, fontSize: 12, marginTop: 8 }}>
-          你剛才的手勢：{GESTURE_TEXT[f.gesture].title}　{GESTURE_TEXT[f.gesture].text}
-        </div>
+    <div className="scroll-target answer-panel" style={{ ...panel, marginTop: 4, animation: "bjPop .25s ease-out", borderWidth: 2, borderColor: f.ok ? theme.text.success : theme.text.danger }}>
+      <div className="advice-line" style={{ color: f.ok ? theme.text.success : theme.text.danger, marginTop: 0 }}>
+        {f.ok ? "✅ " + f.chosen : "❌ 你選" + f.chosen + " → " + f.correct}
+        {f.assisted ? " · 輔助" : ""}
+        <span style={{ color: sub, fontWeight: 700 }}> · {f.hand}{f.dealer ? " vs " + f.dealer : ""}</span>
       </div>
-      <div style={{ flex: "0 0 150px", width: 150 }}>
-        <GestureAnim kind={f.gesture} width={150} />
-      </div>
+      <div style={{ color: ink, fontSize: 13, lineHeight: 1.35, marginTop: 2 }}>{f.why}</div>
+      <ActionSlot>
+        <button className="dock-next" onClick={onNext} style={{ ...primary, width: "100%", minHeight: 44, marginTop: 6 }}>
+          {nextLabel}
+        </button>
+      </ActionSlot>
+      {f.table && (
+        <button
+          onClick={() => {
+            setHint({ table: f.table, row: f.row, dcol: f.dcol });
+            setTab("chart");
+          }}
+          style={{ ...ghost, width: "100%", marginTop: 4, minHeight: 36 }}
+        >
+          在策略表上看這格
+        </button>
+      )}
     </div>
   );
 
@@ -1507,42 +1492,41 @@ export default function App() {
         alignItems: "center",
         justifyContent: "center",
         minWidth: 0,
-        height: 22,
         borderRadius: 3,
         background: "#fffdf7",
         color: "#1b1b1b",
         border: "1px solid #c9bfae",
         fontWeight: 800,
-        fontSize: 11,
-        padding: "0 1px",
       }}
     >
       {d}
     </span>
   );
-  // 表頭：上方一條「莊家明牌 →」，左方直排「你的牌 ↓」
-  const chartHead = (corner: string, small: boolean) => (
-    <>
-      <tr>
-        <th rowSpan={2} style={{ background: "#5a3a22", color: "#fff6dc", padding: small ? "1px" : "3px", verticalAlign: "middle", width: "22%" }}>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-            <span className="corner-label" style={{ writingMode: "vertical-rl", letterSpacing: small ? 0 : 1, fontWeight: 800, fontSize: small ? 11 : 13 }}>你的牌 ↓</span>
-          </div>
+  const shortRowLabel = (label: string) => {
+    if (label.startsWith("A,8")) return <span className="row-lab" title={label}>A,8–10<br />19–21</span>;
+    const paren = label.match(/^([^（]+)（軟\s*([^）]+)）$/);
+    if (paren) return <span className="row-lab" title={label}>{paren[1].trim()}<br />軟{paren[2].replace(/\s/g, "")}</span>;
+    if (label.startsWith("軟 ") && label.length > 4) return <span className="row-lab" title={label}>軟<br />{label.slice(2)}</span>;
+    return label;
+  };
+  const cellText = (label: string) => (label === "倍/停" ? <span className="cell-x"><span>倍</span><span>停</span></span> : label);
+  // 左上角「你＼莊」：列是你的牌，欄是莊家明牌
+  const chartHead = () => (
+    <tr>
+      <th style={{ background: "#5a3a22", color: "#fff6dc", padding: 1, verticalAlign: "middle" }}>
+        <span className="corner-label">你＼莊</span>
+      </th>
+      {DEALER_LABELS.map((d) => (
+        <th key={d} style={{ padding: 0, background: theme.bg.subtle }}>
+          {miniCard(d)}
         </th>
-        <th colSpan={10} style={{ background: "#1b5e3a", color: "#fff6dc", padding: "5px 6px", textAlign: "center", fontWeight: 800, fontSize: small ? 12 : 14, letterSpacing: 1 }}>
-          莊家明牌 →
-        </th>
-      </tr>
-      <tr>
-        {DEALER_LABELS.map((d) => (
-          <th key={d} style={{ padding: "3px 2px", background: theme.bg.subtle }}>
-            {miniCard(d)}
-          </th>
-        ))}
-      </tr>
-    </>
+      ))}
+    </tr>
   );
-  const rowHeadStyle: CSSProperties = { padding: "3px 2px", fontWeight: 700, whiteSpace: "normal", background: theme.bg.subtle, textAlign: "left", lineHeight: 1.15 };
+  const rowHeadStyle: CSSProperties = { padding: "1px 0", fontWeight: 800, whiteSpace: "normal", background: theme.bg.subtle, textAlign: "center", lineHeight: 1.05 };
+  const chartLegend = (
+    <div className="chart-legend" style={{ color: sub }}>要＝要牌・停＝停牌・倍＝加倍・倍/停＝加倍，不能加倍就停牌・分＝分牌・降＝投降，不能投降就要牌</div>
+  );
 
   const memoCells = (id: string): MCell[] => {
     for (const st of MEMO) for (const it of st.items) if (it.id === id) return it.cells;
@@ -1575,12 +1559,12 @@ export default function App() {
         <table className="strategy-table">
           <ChartCols />
           <thead>
-            {chartHead(title, false)}
+            {chartHead()}
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.label}>
-                <th scope="row" style={rowHeadStyle}>{r.label}</th>
+                <th scope="row" style={rowHeadStyle}>{shortRowLabel(r.label)}</th>
                 {r.code.split("").map((c, i) => {
                   const cc = cellColor(c);
                   const hl = hint && hint.table === kind && hint.row === r.key && hint.dcol === i;
@@ -1593,9 +1577,9 @@ export default function App() {
                       title={r.label + " vs 莊家 " + DEALER_LABELS[i] + "：" + codeMeaning(c)}
                       onMouseEnter={() => setCellInfo("你的牌 " + r.label + "，莊家明牌 " + DEALER_LABELS[i] + " → " + codeMeaning(c))}
                       onClick={() => setCellInfo("你的牌 " + r.label + "，莊家明牌 " + DEALER_LABELS[i] + " → " + codeMeaning(c))}
-                      style={{ background: cc.bg, color: cc.fg, textAlign: "center", fontWeight: 800, border: "1px solid " + theme.bg.base, padding: "5px 2px", fontSize: c === "X" ? 10 : 13, cursor: "pointer" }}
+                      style={{ background: cc.bg, color: cc.fg, textAlign: "center", fontWeight: 800, border: "1px solid " + theme.bg.base, cursor: "pointer" }}
                     >
-                      {cc.label}
+                      {cellText(cc.label)}
                     </td>
                   );
                 })}
@@ -1629,23 +1613,21 @@ export default function App() {
 
     return (
       <div className="live-chart">
-        <div style={{ fontSize: 12, color: sub, marginBottom: 4 }}>
-          迷你策略表・{title}：左邊直排是「你的牌」，上面橫排是「莊家明牌」；粉紅色框是目前這手。
-        </div>
+        <div className="chart-caption" style={{ color: sub }}>{title}表・粉紅＝這手</div>
         <div className="chart-fit">
           <table className="strategy-table">
             <ChartCols />
             <thead>
-              {chartHead(title, true)}
+              {chartHead()}
             </thead>
             <tbody>
               <tr>
-                <th scope="row" style={rowHeadStyle}>{label}</th>
+                <th scope="row" style={rowHeadStyle}>{shortRowLabel(label)}</th>
                 {code.split("").map((c, i) => {
                   const cc = cellColor(c);
                   return (
-                    <td key={i} className={i === dc ? "bj-hl" : undefined} title={label + " vs 莊家 " + DEALER_LABELS[i] + "：" + codeMeaning(c)} onClick={() => setCellInfo("你的牌 " + label + "，莊家明牌 " + DEALER_LABELS[i] + " → " + codeMeaning(c))} style={{ background: cc.bg, color: cc.fg, textAlign: "center", fontWeight: 800, border: "1px solid " + theme.bg.base, padding: "2px 0", fontSize: c === "X" ? 8 : 12, cursor: "pointer" }}>
-                      {cc.label}
+                    <td key={i} className={i === dc ? "bj-hl" : undefined} title={label + " vs 莊家 " + DEALER_LABELS[i] + "：" + codeMeaning(c)} onClick={() => setCellInfo("你的牌 " + label + "，莊家明牌 " + DEALER_LABELS[i] + " → " + codeMeaning(c))} style={{ background: cc.bg, color: cc.fg, textAlign: "center", fontWeight: 800, border: "1px solid " + theme.bg.base, cursor: "pointer" }}>
+                      {cellText(cc.label)}
                     </td>
                   );
                 })}
@@ -1653,27 +1635,22 @@ export default function App() {
             </tbody>
           </table>
         </div>
-          <div style={{ fontSize: 11, color: sub, marginTop: 4 }}>要＝要牌・停＝停牌・倍＝加倍・倍/停＝加倍，不能加倍就停牌・分＝分牌・降＝投降，不能投降就要牌</div>
           {cellInfo && <div className="cell-readout">{cellInfo}</div>}
       </div>
     );
   };
   const assistInfo = (
-    <div className="answer-panel" style={{ ...panel, marginTop: 6, borderColor: "#d4a62a" }}>
+    <div className="answer-panel" style={{ ...panel, marginTop: 4, borderColor: "#d4a62a" }}>
       {phase === "insurance" ? (
-        <div style={{ fontWeight: 800 }}>🧭 輔助：不買保險。保險長期期望值是負的，永遠不買。</div>
+        <div className="advice-line" style={{ marginTop: 0 }}>🧭 不買保險：保險長期期望值是負的，永遠不買。</div>
       ) : assistAdv ? (
         <div>
-          <div style={{ fontWeight: 800 }}>
-            🧭 輔助建議：{actName(assistAdv.action)}
-          </div>
-          <div style={{ fontSize: 13, lineHeight: 1.6, marginTop: 2 }}>{assistAdv.why}</div>
-          <div style={{ marginTop: 8 }}>
-            <button onClick={() => setMiniOpen(!miniOpen)} style={{ ...ghost, padding: "4px 10px", fontSize: 13, marginBottom: 6 }}>
-              {miniOpen ? "收起迷你策略表" : "展開迷你策略表"}
-            </button>
-            {miniOpen && miniChart(assistAdv)}
-          </div>
+          {miniOpen && miniChart(assistAdv)}
+          <div className="advice-line">{actName(assistAdv.action)}：{assistAdv.why}</div>
+          {miniOpen && chartLegend}
+          <button onClick={() => setMiniOpen(!miniOpen)} style={{ ...ghost, padding: "2px 8px", fontSize: 12, marginTop: 4, minHeight: 28 }}>
+            {miniOpen ? "收起迷你策略表" : "展開迷你策略表"}
+          </button>
         </div>
       ) : null}
     </div>
@@ -1729,17 +1706,15 @@ export default function App() {
     const memo = memoId ? memoCells(memoId) : [];
     return (
       <div className="live-chart">
-        <div style={{ fontSize: 12, color: sub, marginBottom: 4 }}>
-          簡單策略表・{title}：粉紅色閃爍＝目前這手；藍框＝這條口訣涵蓋的格子
-        </div>
+        <div className="chart-caption" style={{ color: sub }}>{title}表・粉紅＝這手・藍＝口訣</div>
         <div className="chart-fit">
           <table className="strategy-table">
             <ChartCols />
-            <thead>{chartHead(title, true)}</thead>
+            <thead>{chartHead()}</thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.label}>
-                  <th scope="row" style={rowHeadStyle}>{r.label}</th>
+                  <th scope="row" style={rowHeadStyle}>{shortRowLabel(r.label)}</th>
                   {r.code.split("").map((c, i) => {
                     const cc = cellColor(c);
                     const cur = rowMatch(r.key) && i === dcol;
@@ -1750,9 +1725,9 @@ export default function App() {
                         className={cur ? "bj-hl" : inMemo ? "bj-memo2" : undefined}
                         title={r.label + " vs 莊家 " + DEALER_LABELS[i] + "：" + codeMeaning(c)}
                         onClick={() => setCellInfo("你的牌 " + r.label + "，莊家明牌 " + DEALER_LABELS[i] + " → " + codeMeaning(c))}
-                        style={{ background: cc.bg, color: cc.fg, textAlign: "center", fontWeight: 800, border: "1px solid " + theme.bg.base, padding: "2px 0", fontSize: c === "X" ? 8 : 12, cursor: "pointer" }}
+                        style={{ background: cc.bg, color: cc.fg, textAlign: "center", fontWeight: 800, border: "1px solid " + theme.bg.base, cursor: "pointer" }}
                       >
-                        {cc.label}
+                        {cellText(cc.label)}
                       </td>
                     );
                   })}
@@ -1761,19 +1736,21 @@ export default function App() {
             </tbody>
           </table>
         </div>
-        <div style={{ fontSize: 11, color: sub, marginTop: 4 }}>要＝要牌・停＝停牌・倍＝加倍・倍/停＝加倍，不能加倍就停牌・分＝分牌・降＝投降，不能投降就要牌</div>
         {cellInfo && <div className="cell-readout">{cellInfo}</div>}
       </div>
     );
   };
 
-  const teachPanel = (q: Q, heading: string) => {
+  const teachPanel = (q: Q, verdict?: { ok: boolean; chosen: string; correct: string; early?: boolean } | null) => {
     if (q.ins) {
+      const wrong = verdict && !verdict.ok;
       return (
-        <div className="scroll-target answer-panel" style={{ ...panel, marginTop: 6, borderColor: "#d4a62a" }}>
-          <div style={{ fontWeight: 800 }}>📘 {heading}：不買保險</div>
-          <div style={{ fontSize: 13, lineHeight: 1.6, marginTop: 2 }}>保險長期期望值是負的，基本策略永遠不買保險。</div>
-          <div style={{ fontSize: 13, marginTop: 6 }}>🧠 口訣：「永遠不買保險。」</div>
+        <div className="scroll-target answer-panel" style={{ ...panel, marginTop: 4, borderColor: "#d4a62a" }}>
+          <div className="advice-line" style={{ marginTop: 0, color: wrong ? theme.text.danger : ink }}>
+            {wrong ? "❌ 你選" + verdict.chosen + " → 不買保險" : "不買保險"}：保險長期期望值是負的，永遠不買。
+            {verdict?.early && <span className="early-note" style={{ color: sub }}> · 建議前作答</span>}
+          </div>
+          <div className="koujue" style={{ background: "rgba(255,63,164,.10)" }}>🧠 永遠不買保險。</div>
         </div>
       );
     }
@@ -1781,24 +1758,26 @@ export default function App() {
     const dcol = dIdx(q.dealer);
     const m = memoFor(adv.table, adv.row, dcol, adv.code);
     const traps = trapsFor(adv.table, adv.row, dcol);
+    const wrong = verdict && !verdict.ok;
     return (
-      <div className="scroll-target answer-panel" style={{ ...panel, marginTop: 6, borderColor: "#d4a62a" }}>
-        <div style={{ fontWeight: 800, fontSize: 15 }}>📘 {heading}：{actName(adv.action)}</div>
-        <div style={{ fontSize: 13, lineHeight: 1.65, marginTop: 2 }}>{adv.why}</div>
+      <div className="scroll-target answer-panel" style={{ ...panel, marginTop: 4, borderColor: "#d4a62a" }}>
+        {sectionChart(adv.table, adv.row, dcol, m ? m.id : null)}
+        <div className="advice-line" style={{ color: wrong ? theme.text.danger : ink }}>
+          {wrong ? "❌ 你選" + verdict.chosen + " → " : verdict?.ok ? "✅ " : ""}
+          {actName(adv.action)}：{adv.why}
+          {verdict?.early && <span className="early-note" style={{ color: sub }}> · 建議前作答</span>}
+        </div>
         {m && (
-          <div style={{ marginTop: 8, padding: "6px 8px", borderRadius: 8, background: "rgba(255,63,164,.10)" }}>
-            <div style={{ fontWeight: 700, fontSize: 13 }}>🧠 第 {m.step} 步：{m.title}</div>
-            <div style={{ fontSize: 13, lineHeight: 1.6 }}>{m.text}</div>
-          </div>
+          <div className="koujue" style={{ background: "rgba(255,63,164,.10)" }}>🧠 {m.text}</div>
         )}
         {traps.length > 0 && (
-          <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.6 }}>
+          <div style={{ marginTop: 2, fontSize: 12, lineHeight: 1.35 }}>
             {traps.map((t, i) => (
-              <div key={i}>⚠️ 陷阱提醒：{t}</div>
+              <div key={i}>⚠️ {t}</div>
             ))}
           </div>
         )}
-        <div style={{ marginTop: 8 }}>{sectionChart(adv.table, adv.row, dcol, m ? m.id : null)}</div>
+        {chartLegend}
       </div>
     );
   };
@@ -2020,59 +1999,54 @@ export default function App() {
             </div>
           )}
 
-          <div className="felt" style={{ background: "radial-gradient(ellipse at 50% 0%, #2a8a58 0%, #1b5e3a 55%, #12432a 100%)", border: "6px solid #5a3a22", borderRadius: 22, padding: "14px 10px", color: "#fff6dc" }}>
-            <div style={{ textAlign: "center", fontSize: 12, letterSpacing: 2, opacity: 0.85 }}>莊家</div>
-            <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 6 }}>
+          <div className="felt" style={{ background: "radial-gradient(ellipse at 50% 0%, #2a8a58 0%, #1b5e3a 55%, #12432a 100%)", border: "6px solid #5a3a22", borderRadius: 22, color: "#fff6dc" }}>
+            <div className="felt-label">莊家</div>
+            <div className="card-row">
               {tg.dealerCards.map((c, i) => (
                 <CardView key={"d" + i + "-" + c.r + "-" + c.s} c={c} />
               ))}
               {tg.stage !== "done" && <CardView hidden />}
             </div>
-            <div className="felt-split" style={{ borderTop: "1px dashed rgba(255,246,220,.35)", margin: "6px 0" }} />
-            <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+            <div className="felt-split" style={{ borderTop: "1px dashed rgba(255,246,220,.35)" }} />
+            <div style={{ display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }}>
               {tg.hands.map((h, i) => {
                 const isActive = tg.stage === "decide" && !tg.insPending && i === tg.active;
                 return (
-                  <div key={i} className="hand-box" style={{ padding: 4, borderRadius: 12, border: isActive ? "2px solid #ffd45a" : "2px solid transparent", background: isActive ? "rgba(255,212,90,.14)" : "transparent", textAlign: "center" }}>
+                  <div key={i} className="hand-box" style={{ padding: "1px 2px", borderRadius: 12, border: isActive ? "2px solid #ffd45a" : "2px solid transparent", background: isActive ? "rgba(255,212,90,.14)" : "transparent", textAlign: "center" }}>
                     {tg.hands.length > 1 && (
-                      <div style={{ fontSize: 12, marginBottom: 4 }}>
-                        第 {i + 1} 手{isActive ? "（現在打這手）" : ""}
+                      <div style={{ fontSize: 11, lineHeight: 1.1 }}>
+                        第 {i + 1} 手{isActive ? "（現在）" : ""}
                       </div>
                     )}
-                    <div style={{ display: "flex", gap: 5, justifyContent: "center" }}>
+                    <div className="card-row">
                       {h.cards.map((c, j) => (
                         <CardView key={j + "-" + c.r + "-" + c.s} c={c} small={tg.hands.length > 2} />
                       ))}
                     </div>
-                    <div style={{ fontSize: 14, fontWeight: 700, marginTop: 4 }}>
+                    <div className="hand-total">
                       {handDesc(h.cards)}
                       {handTotal(h.cards).soft && h.cards.length >= 2 && (
                         <span
                           title="軟牌：有一張 A 可以算 11 點而不爆牌，再補一張也不會爆。點 ⓘ 看「什麼是軟牌／硬牌」。"
-                          style={{ marginLeft: 6, background: "#ffe066", color: "#222", borderRadius: 8, padding: "1px 7px", fontSize: 12, cursor: "help" }}
+                          style={{ marginLeft: 4, background: "#ffe066", color: "#222", borderRadius: 8, padding: "0 5px", fontSize: 11, cursor: "help" }}
                         >
                           軟
                         </span>
                       )}
                     </div>
-                    {tg.stage === "done" && h.status && <div style={{ fontSize: 13, marginTop: 2 }}>{h.status}</div>}
+                    {tg.stage === "done" && h.status && <div style={{ fontSize: 12, marginTop: 1 }}>{h.status}</div>}
                   </div>
                 );
               })}
             </div>
-            {tg.insPending && <div style={{ textAlign: "center", fontWeight: 700, marginTop: 6 }}>莊家問：要不要保險？</div>}
+            {tg.insPending && <div className="hand-total">莊家問：要不要保險？</div>}
+            {(tg.lastFb || tg.note) && (
+              <div className="step-chip">
+                {tg.lastFb ? (tg.lastFb.ok ? "✅ 上一步 " + tg.lastFb.chosen : "❌ 上一步 " + tg.lastFb.chosen + "→" + tg.lastFb.correct) : ""}
+                {tg.note ? (tg.lastFb ? " · " : "") + tg.note.replace(/。$/, "") : ""}
+              </div>
+            )}
           </div>
-
-          {(tg.note || tg.lastFb) && (
-            <div style={{ ...panel, marginTop: 10 }}>
-              {tg.lastFb && (
-                <div style={{ fontWeight: 800, color: tg.lastFb.ok ? theme.text.success : theme.text.danger }}>
-                  {tg.lastFb.ok ? "✅ 上一步答對：" + tg.lastFb.chosen : "❌ 上一步你選了「" + tg.lastFb.chosen + "」，應該是「" + tg.lastFb.correct + "」。接下來照你選的動作繼續。"}
-                </div>
-              )}
-              {tg.note && <div style={{ marginTop: 4 }}>{tg.note}</div>}
-            </div>
-          )}
 
           {tg.stage === "decide" && !review && !revealed && (
             <div style={{ fontSize: 13, color: sub, marginTop: 4 }}>
@@ -2113,31 +2087,22 @@ export default function App() {
             </ActionSlot>
           )}
 
-          {review && (
-            <div className="scroll-target" style={{ ...panel, marginTop: 10, borderWidth: 2, borderColor: review.after.lastFb && review.after.lastFb.ok ? theme.text.success : theme.text.danger }}>
-              {review.after.lastFb && (
-                <div style={{ fontWeight: 800, fontSize: 17, color: review.after.lastFb.ok ? theme.text.success : theme.text.danger }}>
-                  {review.after.lastFb.ok ? "✅ 答對了！你選了「" + review.after.lastFb.chosen + "」" : "❌ 你選了「" + review.after.lastFb.chosen + "」，應該是「" + review.after.lastFb.correct + "」"}
-                </div>
-              )}
-              <div style={{ fontSize: 13, color: sub, marginTop: 2 }}>你在建議出現前就作答了。</div>
-              {review.after.note && <div style={{ marginTop: 4 }}>{review.after.note}</div>}
-            </div>
-          )}
           {review &&
             (review.before.insPending
-              ? teachPanel({ cards: review.before.hands[0].cards, dealer: review.before.dealerUp.r, ins: true }, "這一步的講解")
+              ? teachPanel(
+                  { cards: review.before.hands[0].cards, dealer: review.before.dealerUp.r, ins: true },
+                  review.after.lastFb ? { ok: review.after.lastFb.ok, chosen: review.after.lastFb.chosen, correct: review.after.lastFb.correct, early: true } : null,
+                )
               : teachPanel(
                   { cards: review.before.hands[review.before.active].cards, dealer: review.before.dealerUp.r, ins: false },
-                  "這一步的講解",
+                  review.after.lastFb ? { ok: review.after.lastFb.ok, chosen: review.after.lastFb.chosen, correct: review.after.lastFb.correct, early: true } : null,
                 ))}
+          {review && review.after.note && <div className="step-chip" style={{ color: sub }}>{review.after.note.replace(/。$/, "")}</div>}
           {review && review.after.stage !== "done" && (
             <ActionSlot>
-            <div style={{ marginTop: 10 }}>
-              <button onClick={reviewContinue} style={{ ...primary, minHeight: 48, width: "100%" }}>
+              <button className="dock-next" onClick={reviewContinue} style={{ ...primary, minHeight: 44, width: "100%" }}>
                 繼續
               </button>
-            </div>
             </ActionSlot>
           )}
 
@@ -2145,8 +2110,8 @@ export default function App() {
             !review &&
             revealed &&
             (tg.insPending
-              ? teachPanel({ cards: tg.hands[0].cards, dealer: tg.dealerUp.r, ins: true }, "答案")
-              : teachPanel({ cards: tg.hands[tg.active].cards, dealer: tg.dealerUp.r, ins: false }, tg.hands.length > 1 ? "第 " + (tg.active + 1) + " 手的建議" : "建議"))}
+              ? teachPanel({ cards: tg.hands[0].cards, dealer: tg.dealerUp.r, ins: true })
+              : teachPanel({ cards: tg.hands[tg.active].cards, dealer: tg.dealerUp.r, ins: false }))}
 
           {(() => {
             const endG = review && review.after.stage === "done" ? review.after : tg;
@@ -2172,7 +2137,7 @@ export default function App() {
               {handSeen && <div style={{ fontSize: 13, color: sub, marginTop: 4 }}>這手有在建議出現後才作答的決定，標為「看過建議」；仍計入連續全對。</div>}
               {endG.decisions.length === 0 && <div style={{ fontSize: 13, color: sub, marginTop: 4 }}>這手一開始就是黑傑克，不用做決定。</div>}
               <ActionSlot>
-              <button onClick={teachNext} style={{ ...primary, marginTop: 10, minHeight: 48 }}>
+              <button className="dock-next" onClick={teachNext} style={{ ...primary, marginTop: 6, minHeight: 44, width: "100%" }}>
                 下一題
               </button>
               </ActionSlot>
@@ -2200,9 +2165,9 @@ export default function App() {
             </button>
             <span style={{ fontSize: 12, color: sub }}>{assist ? "會直接顯示建議動作和迷你策略表；這些決定不計入正確率。" : "打開後會顯示建議動作和迷你策略表。"}</span>
           </div>
-          <div className="felt" style={{ background: "radial-gradient(ellipse at 50% 0%, #2a8a58 0%, #1b5e3a 55%, #12432a 100%)", border: "6px solid #5a3a22", borderRadius: 22, padding: "14px 10px", minHeight: 300, color: "#fff6dc" }}>
-            <div style={{ textAlign: "center", fontSize: 12, letterSpacing: 2, opacity: 0.85 }}>莊家 DEALER</div>
-            <div className="dealer-row" style={{ display: "flex", justifyContent: "center", gap: 6, minHeight: 72, marginTop: 6, alignItems: "center" }}>
+          <div className="felt" style={{ background: "radial-gradient(ellipse at 50% 0%, #2a8a58 0%, #1b5e3a 55%, #12432a 100%)", border: "6px solid #5a3a22", borderRadius: 22, color: "#fff6dc" }}>
+            <div className="felt-label">莊家</div>
+            <div className="card-row dealer-row">
               {dealerShown.length === 0 ? (
                 <span style={{ opacity: 0.7, fontSize: 13 }}>下注後發牌</span>
               ) : (
@@ -2210,28 +2175,30 @@ export default function App() {
               )}
               {dealerShown.length === 1 && phase !== "bet" && !(phase === "settle" && hands.length > 0 && hands.every((h) => h.surrendered)) && <CardView hidden />}
             </div>
-            <div style={{ textAlign: "center", fontSize: 13, marginTop: 4, minHeight: 18 }}>
-              {dealerShown.length === 1 && phase !== "bet" ? "明牌 " + rankLabel(dealerShown[0].r) + "（第二張等大家打完才發）" : dTotal && dealerShown.length > 1 ? "莊家 " + dTotal.total + (dTotal.soft && dTotal.total < 21 ? "（軟）" : "") + (dealerShown.length === 2 && dTotal.total === 21 ? "・黑傑克" : "") : ""}
-            </div>
+            {(dealerShown.length === 1 && phase !== "bet") || (dTotal && dealerShown.length > 1) ? (
+              <div className="dealer-sub">
+                {dealerShown.length === 1 ? "明牌 " + rankLabel(dealerShown[0].r) : "莊家 " + dTotal!.total + (dTotal!.soft && dTotal!.total < 21 ? "（軟）" : "") + (dealerShown.length === 2 && dTotal!.total === 21 ? "・黑傑克" : "")}
+              </div>
+            ) : null}
 
-            <div className="felt-split" style={{ borderTop: "1px dashed rgba(255,246,220,.35)", margin: "6px 0" }} />
+            <div className="felt-split" style={{ borderTop: "1px dashed rgba(255,246,220,.35)" }} />
 
-            <div style={{ display: "flex", justifyContent: "center", gap: 10, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", justifyContent: "center", gap: 6, flexWrap: "wrap" }}>
               {hands.map((h, i) => {
                 const isActive = phase === "decide" && i === active;
                 return (
-                  <div key={i} className="hand-box" style={{ padding: 4, borderRadius: 12, border: isActive ? "2px solid #ffd45a" : "2px solid transparent", background: isActive ? "rgba(255,212,90,.12)" : "transparent", textAlign: "center" }}>
-                    {hands.length > 1 && <div style={{ fontSize: 12, marginBottom: 4 }}>第 {i + 1} 手</div>}
-                    <div style={{ display: "flex", gap: 5, justifyContent: "center" }}>
+                  <div key={i} className="hand-box" style={{ padding: "1px 2px", borderRadius: 12, border: isActive ? "2px solid #ffd45a" : "2px solid transparent", background: isActive ? "rgba(255,212,90,.12)" : "transparent", textAlign: "center" }}>
+                    {hands.length > 1 && <div style={{ fontSize: 11, lineHeight: 1.1 }}>第 {i + 1} 手</div>}
+                    <div className="card-row">
                       {h.cards.map((c, j) => (
                         <CardView key={j} c={c} small={hands.length > 2} />
                       ))}
                     </div>
-                    <div style={{ fontSize: 14, fontWeight: 700, marginTop: 4 }}>
+                    <div className="hand-total">
                       {handDesc(h.cards)}
                       {isBJ(h.cards, h.fromSplit) ? "・黑傑克" : ""}
                     </div>
-                    <div style={{ marginTop: 4, display: "flex", justifyContent: "center", gap: 6 }}>
+                    <div style={{ marginTop: 1, display: "flex", justifyContent: "center", gap: 4 }}>
                       <ChipStack amount={h.bet} color={h.doubled ? "#2f6fd6" : undefined} />
                       {h.doubled && <span style={{ fontSize: 12 }}>加倍</span>}
                     </div>
@@ -2243,7 +2210,9 @@ export default function App() {
             {phase === "bet" && hands.length === 0 && <div style={{ textAlign: "center", opacity: 0.8, fontSize: 14, padding: "20px 0" }}>選好注碼，按「發牌」開始</div>}
           </div>
 
-          <div className="play-rest" style={{ marginTop: 10 }}>
+          {assist && up && (phase === "decide" || phase === "insurance") && assistInfo}
+
+          <div className="play-rest" style={{ marginTop: 4 }}>
             {(phase === "bet" || phase === "settle") && (
               <ActionSlot>
               <div className="dock-actions" style={{ ...panel, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -2282,8 +2251,8 @@ export default function App() {
               </ActionSlot>
             )}
 
-            {phase === "decide" && legal && up && (
-              <div style={{ fontWeight: 800, margin: "8px 0 4px" }}>
+            {phase === "decide" && legal && up && !assist && (
+              <div style={{ fontWeight: 800, margin: "4px 0" }}>
                 {hands.length > 1 ? "第 " + (active + 1) + " 手：" : ""}
                 {handDesc(hands[active].cards)} vs 莊家 {dName(up.r)}，你要怎麼做？
               </div>
@@ -2306,7 +2275,6 @@ export default function App() {
             )}
 
 
-            {assist && up && (phase === "decide" || phase === "insurance") && assistInfo}
             {phase === "feedback" && fb && feedbackBox(fb, continueAfterFeedback, "繼續")}
             {phase === "dealer" && <div style={{ ...panel, textAlign: "center", color: sub }}>莊家翻開第二張並補牌中…</div>}
           </div>
@@ -2328,19 +2296,19 @@ export default function App() {
               <span>偏重軟牌、對子、硬 12–16，以及投降的情況</span>
             )}
           </div>
-          <div className="felt felt-drill" style={{ background: "radial-gradient(ellipse at 50% 0%, #2a8a58 0%, #1b5e3a 55%, #12432a 100%)", border: "6px solid #5a3a22", borderRadius: 22, padding: "8px 8px", color: "#fff6dc" }}>
-            <div style={{ textAlign: "center", fontSize: 11, letterSpacing: 1, opacity: 0.85 }}>莊家明牌</div>
-            <div style={{ display: "flex", justifyContent: "center", marginTop: 2 }}>
+          <div className="felt felt-drill" style={{ background: "radial-gradient(ellipse at 50% 0%, #2a8a58 0%, #1b5e3a 55%, #12432a 100%)", border: "6px solid #5a3a22", borderRadius: 22, color: "#fff6dc" }}>
+            <div className="felt-label">莊家</div>
+            <div className="card-row">
               <CardView c={{ r: dq.dealer, s: 0 }} />
             </div>
-            <div className="felt-split" style={{ borderTop: "1px dashed rgba(255,246,220,.35)", margin: "4px 0" }} />
-            <div style={{ textAlign: "center", fontSize: 11, letterSpacing: 1, opacity: 0.85 }}>你的牌</div>
-            <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 2 }}>
+            <div className="felt-split" style={{ borderTop: "1px dashed rgba(255,246,220,.35)" }} />
+            <div className="felt-label">你的牌</div>
+            <div className="card-row">
               {dq.cards.map((c, i) => (
                 <CardView key={dq.cards.map((x) => x.r).join("") + "-" + i + "-" + drillCount} c={c} />
               ))}
             </div>
-            <div style={{ textAlign: "center", fontWeight: 700, marginTop: 6 }}>{dq.ins ? "莊家問：要不要保險？" : handDesc(dq.cards)}</div>
+            <div className="hand-total">{dq.ins ? "莊家問：要不要保險？" : handDesc(dq.cards)}</div>
           </div>
           {!dfb && (
             <ActionSlot>
@@ -2371,7 +2339,7 @@ export default function App() {
           )}
           {!dfb && drillHint && (
             <>
-              {teachPanel(dq, "提示")}
+              {teachPanel(dq)}
               <div style={{ fontSize: 11, color: sub, marginTop: 2, lineHeight: 1.2 }}>用了提示，這一題算「輔助」，不計入正確率。</div>
             </>
           )}
@@ -2408,15 +2376,15 @@ export default function App() {
             </div>
           )}
           {hint && !hint.table && <div style={{ margin: "6px 0" }}>莊家 A 問保險：永遠不買保險（表上沒有保險格）。</div>}
-          <div style={{ color: sub, fontSize: 13, margin: "4px 0 8px" }}>來源：Wizard of Macau「Macau Basic Strategy (except Galaxy casinos)」。左右滑動可看完整表格。</div>
+          <div style={{ color: sub, fontSize: 14, margin: "4px 0 8px" }}>來源：Wizard of Macau「Macau Basic Strategy (except Galaxy casinos)」。</div>
           <div className="how-to-read" style={{ border: "1px solid " + theme.border.default, borderRadius: 10, padding: "8px 10px", marginBottom: 8, lineHeight: 1.7 }}>
             <div style={{ fontWeight: 800 }}>怎麼看這張表</div>
-            <div>左邊直排「你的牌 ↓」是你手上的牌，由上往下找；上面橫排「莊家明牌 →」是莊家翻開的那張牌，由左往右找。兩個交叉的格子就是答案。</div>
+            <div>左上角「你＼莊」：每一列是你的牌，由上往下找；每一欄是莊家明牌，由左往右找。兩個交叉的格子就是答案。</div>
             <div style={{ fontWeight: 700 }}>例：你 16、莊家明牌 10 → 找 16 那一列、10 那一欄 → 「降」＝投降。</div>
             <div style={{ fontSize: 13, color: sub }}>點一下或滑鼠移到任何一格，下面會顯示完整意思。</div>
             <div className="cell-readout" style={{ marginTop: 4, minHeight: 22, color: cellInfo ? ink : sub }}>{cellInfo ?? "（尚未選格子）"}</div>
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 13, marginBottom: 8 }}>
+          <div className="chart-legend" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
             {[
               ["H", "要＝要牌"],
               ["S", "停＝停牌"],
@@ -2472,7 +2440,7 @@ export default function App() {
               { label: "A,A", key: 11, code: PAIRS[11] },
             ],
           )}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 13 }}>
+          <div className="chart-legend" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {[
               ["H", "要＝要牌（H）"],
               ["S", "停＝停牌（S）"],
