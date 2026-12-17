@@ -7,3 +7,5 @@ npm install
 npm run dev
 npm run build
 ```
+
+Local dev and the Grok Build site use base `/`. The GitHub Pages workflow builds with `VITE_BASE_PATH=/macau-blackjack/` so the site can live at `https://manolomoo.github.io/macau-blackjack/`.
